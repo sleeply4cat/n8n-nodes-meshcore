@@ -83,6 +83,7 @@ export declare class Packet {
 }
 
 export declare class CayenneLpp {
+	static parse(bytes: Uint8Array): import('n8n-workflow').IDataObject[];
 	static decode(bytes: Uint8Array): unknown;
 }
 
@@ -102,3 +103,7 @@ export declare const ed25519: {
 };
 
 export default TCPConnection;
+
+export declare function parseRepeaterStats(bytes: Uint8Array): Record<string, unknown>;
+export declare function parseLpp(bytes: Uint8Array): unknown[];
+export declare function parseNeighbours(bytes: Buffer, width: number): Record<string, unknown>;

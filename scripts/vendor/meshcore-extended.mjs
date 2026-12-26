@@ -1,7 +1,7 @@
 /**
  * Extended MeshCore TCP connection.
  *
- * meshcore.js v1.13.0 does not expose every Companion-protocol command the firmware
+ * meshcore.js v1.15.1 does not expose every Companion-protocol command the firmware
  * supports. This subclass adds the missing commands (CLAUDE.md §8), grounded in the
  * firmware command/response layouts in `examples/companion_radio/MyMesh.cpp` — NOT the
  * docs. Request encoding is verified against the firmware's cmd_frame parsing; response
@@ -42,6 +42,7 @@ const MAX_CHANNEL_SLOTS = 64;
 
 // Command opcodes missing from meshcore.js (firmware MyMesh.cpp).
 const CMD = {
+	RUN_CLI_COMMAND: 66,
 	SET_RADIO_PARAMS: 11,
 	SET_TUNING_PARAMS: 21,
 	EXPORT_PRIVATE_KEY: 23,
@@ -53,6 +54,9 @@ const CMD = {
 	LOGOUT: 29,
 	GET_CONTACT_BY_KEY: 30,
 	GET_CHANNEL: 31,
+	SIGN_START: 33,
+	SIGN_DATA: 34,
+	SIGN_FINISH: 35,
 	SEND_TRACE_PATH: 36,
 	SET_DEVICE_PIN: 37,
 	GET_CUSTOM_VARS: 40,
@@ -74,15 +78,21 @@ const CMD = {
 
 // Response codes (device -> host) not modelled by meshcore.js constants.
 const RESP = {
+	CLI_REPLY: 29,
 	OK: 0,
 	ERR: 1,
 	CONTACT: 3,
+	END_OF_CONTACTS: 4,
+	CONTACT_MESSAGE: 7,
 	SELF_INFO: 5,
 	SENT: 6,
+	BATT_AND_STORAGE: 12,
 	DEVICE_INFO: 13,
 	PRIVATE_KEY: 14,
 	DISABLED: 15,
 	CHANNEL_INFO: 18,
+	SIGN_START: 19,
+	SIGNATURE: 20,
 	CUSTOM_VARS: 21,
 	ADVERT_PATH: 22,
 	TUNING_PARAMS: 23,
@@ -93,6 +103,9 @@ const RESP = {
 
 // Async push codes (device -> host) not modelled by meshcore.js constants.
 const PUSH = {
+	LOGIN_SUCCESS: 0x85,
+	LOGIN_FAIL: 0x86,
+	BINARY_RESPONSE: 0x8c,
 	STATUS_RESPONSE: 0x87,
 	TRACE_DATA: 0x89,
 	TELEMETRY_RESPONSE: 0x8b,
@@ -154,7 +167,7 @@ function decodePackedPathLen(byte) {
  * The struct has grown over firmware versions, so this reads only what is actually there
  * and leaves later fields undefined rather than misreading the tail.
  */
-function parseRepeaterStats(bytes) {
+export function parseRepeaterStats(bytes) {
 	const b = Buffer.from(bytes);
 	const out = { rawBytes: b.length };
 	const read = (size, offset, fn) => (b.length >= offset + size ? fn(offset) : null);
@@ -172,6 +185,9 @@ function parseRepeaterStats(bytes) {
 	out.receivedFlood = read(4, 32, (o) => b.readUInt32LE(o));
 	out.receivedDirect = read(4, 36, (o) => b.readUInt32LE(o));
 	out.errorEvents = read(2, 40, (o) => b.readUInt16LE(o));
+	out.errorFlags = out.errorEvents === null ? null :
+		[[1, 'FULL'], [2, 'CAD_TIMEOUT'], [4, 'STARTRX_TIMEOUT'], [256, 'DIAG1']]
+			.filter(([mask]) => out.errorEvents & mask).map(([, name]) => name);
 	// stored multiplied by 4, like every other SNR in the protocol
 	const snrRaw = read(2, 42, (o) => b.readInt16LE(o));
 	out.lastSnr = snrRaw === null ? null : snrRaw / 4;
@@ -186,7 +202,7 @@ function parseRepeaterStats(bytes) {
 }
 
 /** Cayenne LPP sensor readings, as `CayenneLpp.parse` returns them. */
-function parseLpp(bytes) {
+export function parseLpp(bytes) {
 	try {
 		return CayenneLpp.parse(bytes) ?? [];
 	} catch {
@@ -203,6 +219,21 @@ function readPackedPath(reader) {
 	const { hops, hashSize, bytes } = decodePackedPathLen(reader.readByte());
 	const path = bytes > 0 ? toHex(reader.readBytes(bytes)) : '';
 	return { hops, hashSize, path };
+}
+
+export function parseNeighbours(data, width) {
+ if(!Number.isInteger(width)||width<0||width>32)throw new Error('Invalid public key prefix length');
+ if (data.length < 4 || 4 + data.readUInt16LE(2) * (width + 5) > data.length)
+			throw new Error('Truncated neighbour response');
+		const neighbours = [];
+		for (let i = 0, pos = 4; i < data.readUInt16LE(2); i++, pos += width + 5) {
+			neighbours.push({
+				publicKeyPrefix: data.subarray(pos, pos + width),
+				heardSecondsAgo: data.readUInt32LE(pos + width),
+				snr: data.readInt8(pos + width + 4) / 4,
+			});
+		}
+		return { totalNeighboursCount: data.readUInt16LE(0), neighbours };
 }
 
 class ExtendedTCPConnection extends TCPConnection {
@@ -222,8 +253,54 @@ class ExtendedTCPConnection extends TCPConnection {
 		super.onFrameReceived(frame);
 	}
 
+	// Signed room messages carry four binary author bytes before the UTF-8 text.
+	onContactMsgRecvResponse(reader, isV3) {
+		const snr = isV3 ? reader.readInt8() / 4 : null;
+		if (isV3) reader.readBytes(2);
+		const pubKeyPrefix = reader.readBytes(6);
+		const pathLen = reader.readByte();
+		const txtType = reader.readByte();
+		const senderTimestamp = reader.readUInt32LE();
+		const body = Buffer.from(reader.readRemainingBytes());
+		const signed = txtType === 2 && body.length >= 4;
+		this.emit(RESP.CONTACT_MESSAGE, {
+			pubKeyPrefix, pathLen, txtType, senderTimestamp, snr,
+			...(signed ? { senderPrefix: body.subarray(0, 4).toString('hex') } : {}),
+			text: body.subarray(signed ? 4 : 0).toString('utf8'),
+		});
+	}
+
 	get _extendedParsers() {
 		return {
+			[RESP.BATT_AND_STORAGE]: (r) => {
+				const bytes = Buffer.from(r.readRemainingBytes());
+				if (bytes.length < 2) return;
+				const result = { batteryMilliVolts: bytes.readUInt16LE(0) };
+				if (bytes.length >= 10) {
+					result.storageUsedKb = bytes.readUInt32LE(2);
+					result.storageTotalKb = bytes.readUInt32LE(6);
+				}
+				this.emit(RESP.BATT_AND_STORAGE, result);
+			},
+			[RESP.CLI_REPLY]: (r) => this.emit(RESP.CLI_REPLY, {
+				reply: Buffer.from(r.readRemainingBytes()).toString('utf8'),
+			}),
+			[PUSH.LOGIN_FAIL]: (r) => {
+				const b = Buffer.from(r.readRemainingBytes());
+				if (b.length >= 7) this.emit(PUSH.LOGIN_FAIL, { reserved: b[0], pubKeyPrefix: b.subarray(1, 7) });
+			},
+			[PUSH.LOGIN_SUCCESS]: (r) => {
+				const b = Buffer.from(r.readRemainingBytes());
+				if (b.length < 7) return;
+				const permissions = b[11] ?? null;
+				this.emit(PUSH.LOGIN_SUCCESS, {
+					reserved: b[0], pubKeyPrefix: b.subarray(1, 7),
+					isAdmin: Boolean(b[0] & 1),
+					serverTimestamp: b.length >= 11 ? b.readUInt32LE(7) : null,
+					permissions, firmwareLevel: b[12] ?? null,
+					role: permissions === null ? null : ['guest', 'read-only', 'read-write', 'admin'][permissions & 3],
+				});
+			},
 			[RESP.CUSTOM_VARS]: (r) => {
 				const raw = Buffer.from(r.readRemainingBytes()).toString('utf8');
 				const vars = {};
@@ -466,6 +543,38 @@ class ExtendedTCPConnection extends TCPConnection {
 		});
 	}
 
+	// The base sign() removes listeners using lowercase response constants. An orphan
+	// OK handler would send SIGN_FINISH again after every later successful command.
+	async sign(data) {
+		const { maxSignDataLen } = await this._command(Uint8Array.of(CMD.SIGN_START), {
+			resolveCode: RESP.SIGN_START,
+		});
+		if (data.length > maxSignDataLen) throw new Error('Signing data exceeds device limit');
+		for (let i = 0; i < data.length; i += 128) {
+			await this._command(Uint8Array.of(CMD.SIGN_DATA, ...data.subarray(i, i + 128)), {
+				resolveCode: RESP.OK,
+			});
+		}
+		return this._command(Uint8Array.of(CMD.SIGN_FINISH), {
+			resolveCode: RESP.SIGNATURE, map: (r) => r.signature,
+		});
+	}
+
+	// MyMesh::updateContactFromFrame reads a fixed 64-byte slot before the name.
+	addOrUpdateContact(key, type, flags, length, path, name, lastAdvert, lat, lon) {
+		if (key.length !== 32) throw new Error('Contact public key must be 32 bytes');
+		if (path.length > 64 || (length & 63) * ((length >> 6) + 1) !== path.length || length >= 192) throw new Error('Invalid contact path (maximum 63 hops and 64 bytes)');
+		const padded = new Uint8Array(64);
+		padded.set(path);
+		return super.addOrUpdateContact(key, type, flags, length, padded, name, lastAdvert, lat, lon);
+	}
+
+	// The base Promise executor returns the update without resolving its outer Promise.
+	setContactPath(contact, path, length = path.length) {
+		return this.addOrUpdateContact(contact.publicKey, contact.type, contact.flags, length,
+			path, contact.advName, contact.lastAdvert, contact.advLat, contact.advLon);
+	}
+
 	// --- commands -------------------------------------------------------------
 
 	/**
@@ -635,6 +744,22 @@ class ExtendedTCPConnection extends TCPConnection {
 		return this._command(w.toBytes(), { resolveCode: RESP.OK, map: () => ({ success: true }) });
 	}
 
+	async getContactPage(since) {
+		if (!Number.isInteger(since) || since < 0 || since > 0xffffffff) throw new Error('Invalid Since timestamp');
+		const contacts = [];
+		const collect = (item) => contacts.push(item);
+		this.on(RESP.CONTACT, collect);
+		try {
+			const request = Buffer.alloc(5);
+			request[0] = 4;
+			request.writeUInt32LE(since, 1);
+			const end = await this._command(request, { resolveCode: RESP.END_OF_CONTACTS });
+			return { contacts, mostRecentLastmod: Math.max(since, end.mostRecentLastmod) };
+		} finally {
+			this.off(RESP.CONTACT, collect);
+		}
+	}
+
 	getContactByKey(pubKey) {
 		const w = new BufferWriter();
 		w.writeByte(CMD.GET_CONTACT_BY_KEY);
@@ -693,19 +818,15 @@ class ExtendedTCPConnection extends TCPConnection {
 		});
 	}
 
-	/**
-	 * Send a request that is answered later by a push carrying the responder's 6-byte key
-	 * prefix, and wait for the one that matches.
-	 *
-	 * Replaces the shape meshcore.js uses for getStatus and getTelemetry, which rejects
-	 * with the bare string "timeout" and with `undefined` on a device ERR — both of which
-	 * collapse into one opaque message — and arms no timer until SENT arrives, so a lost
-	 * SENT hangs forever. It also matched on a Buffer field that only existed to be
-	 * matched; ours matches the hex prefix the parsers already emit.
-	 */
-	_awaitPrefixedPush(bytes, { pushCode, prefixHex, extraTimeoutMs, label }) {
+	// Keep listening across unrelated pushes. SENT supplies the tag for binary replies.
+	_awaitPush(send, { pushCode, prefixHex, extraTimeoutMs, label }) {
 		return new Promise((resolve, reject) => {
 			let done = false;
+			let tag;
+			const login = pushCode === PUSH.LOGIN_SUCCESS;
+			const onFail = (payload) => {
+				if (toHex(payload.pubKeyPrefix) === prefixHex) finish(reject, new Error('MeshCore login failed'));
+			};
 			let timer = null;
 			const finish = (fn, value) => {
 				if (done) return;
@@ -713,6 +834,7 @@ class ExtendedTCPConnection extends TCPConnection {
 				this.off(RESP.SENT, onSent);
 				this.off(RESP.ERR, onErr);
 				this.off(pushCode, onPush);
+				if (login) this.off(PUSH.LOGIN_FAIL, onFail);
 				clearTimeout(timer);
 				fn(value);
 			};
@@ -721,6 +843,9 @@ class ExtendedTCPConnection extends TCPConnection {
 				SEND_ACK_TIMEOUT_MS,
 			);
 			const onSent = (payload) => {
+				if (done) return;
+				this.off(RESP.SENT, onSent);
+				tag = payload?.expectedAckCrc;
 				const estTimeout = payload?.estTimeout ?? 0;
 				const waited = estTimeout + extraTimeoutMs;
 				clearTimeout(timer);
@@ -739,7 +864,11 @@ class ExtendedTCPConnection extends TCPConnection {
 				);
 			};
 			const onPush = (payload) => {
-				if (payload?.publicKeyPrefix === prefixHex) finish(resolve, payload);
+				if (pushCode === PUSH.BINARY_RESPONSE) {
+					if (tag !== undefined && payload.tag === tag) finish(resolve, payload.responseData);
+				} else if ((login ? toHex(payload.pubKeyPrefix) : payload?.publicKeyPrefix) === prefixHex) {
+					finish(resolve, payload);
+				}
 			};
 			const onErr = (payload) =>
 				finish(reject, new Error(`MeshCore device rejected the ${label} request: ${describeErr(payload)}`));
@@ -747,8 +876,43 @@ class ExtendedTCPConnection extends TCPConnection {
 			this.on(RESP.SENT, onSent);
 			this.on(RESP.ERR, onErr);
 			this.on(pushCode, onPush);
-			this.sendToRadioFrame(bytes).catch((e) => finish(reject, e));
+			if (login) this.on(PUSH.LOGIN_FAIL, onFail);
+			Promise.resolve().then(send).catch((e) => finish(reject, e));
 		});
+	}
+
+	// The base getNeighbours drops the caller's extra timeout.
+	async getNeighbours(key, count, offset, order, width, extraTimeoutMs) {
+		if (![count,offset,order,width].every(Number.isInteger) || count < 0 || count > 255 ||
+			offset < 0 || offset > 65535 || order < 0 || order > 3 || width < 0 || width > 32)
+			throw new Error('Invalid neighbour pagination, order or public key prefix length');
+		const req = Buffer.alloc(11);
+		req.set([6, 0, count]);
+		req.writeUInt16LE(offset, 3);
+		req.set([order, width], 5);
+		req.writeUInt32LE(Math.floor(Math.random() * 0x100000000), 7);
+		const data = Buffer.from(await this.sendBinaryRequest(key, req, extraTimeoutMs));
+		return parseNeighbours(data,width);
+	}
+
+	sendBinaryRequest(key, request, extraTimeoutMs = 1000) {
+		return this._awaitPush(() => this.sendCommandSendBinaryReq(key, request), {
+			pushCode: PUSH.BINARY_RESPONSE, extraTimeoutMs, label: 'binary',
+		});
+	}
+
+	login(key, password, extraTimeoutMs = 1000) {
+		return this._awaitPush(() => this.sendCommandSendLogin(key, password), {
+			pushCode: PUSH.LOGIN_SUCCESS, prefixHex: toHex(key.subarray(0, 6)), extraTimeoutMs, label: 'login',
+		});
+	}
+
+	runCliCommand(command) {
+		const bytes = Buffer.from(command, 'utf8');
+		if (bytes.length < 2 || bytes.length > 175 || /[\x00\r\n]/.test(command)) {
+			throw new Error('Enter one CLI command of 2–175 UTF-8 bytes');
+		}
+		return this._command(Buffer.from([CMD.RUN_CLI_COMMAND, ...bytes]), { resolveCode: RESP.CLI_REPLY });
 	}
 
 	getStatus(pubKey, extraTimeoutMs = 5000) {
@@ -756,7 +920,7 @@ class ExtendedTCPConnection extends TCPConnection {
 		const w = new BufferWriter();
 		w.writeByte(CMD.SEND_STATUS_REQ);
 		w.writeBytes(key.subarray(0, PUB_KEY_SIZE));
-		return this._awaitPrefixedPush(w.toBytes(), {
+		return this._awaitPush(() => this.sendToRadioFrame(w.toBytes()), {
 			pushCode: PUSH.STATUS_RESPONSE,
 			prefixHex: toHex(key.subarray(0, 6)),
 			extraTimeoutMs,
@@ -772,7 +936,7 @@ class ExtendedTCPConnection extends TCPConnection {
 		w.writeByte(0);
 		w.writeByte(0);
 		w.writeBytes(key.subarray(0, PUB_KEY_SIZE));
-		return this._awaitPrefixedPush(w.toBytes(), {
+		return this._awaitPush(() => this.sendToRadioFrame(w.toBytes()), {
 			pushCode: PUSH.TELEMETRY_RESPONSE,
 			prefixHex: toHex(key.subarray(0, 6)),
 			extraTimeoutMs,
@@ -875,7 +1039,7 @@ class ExtendedTCPConnection extends TCPConnection {
 	 * bytes per hop (`mode + 1`), so a 3-byte mesh has no trace encoding at all; callers
 	 * resolving the size from the device have to handle that case.
 	 */
-	tracePath(path, extraTimeoutMs = 0, hashSize = 1) {
+	tracePath(path, extraTimeoutMs = 0, hashSize = 1, traceTag = 0, traceAuth = 0) {
 		const route = Buffer.from(path ?? []);
 		if (route.length === 0) {
 			return Promise.reject(
@@ -905,11 +1069,13 @@ class ExtendedTCPConnection extends TCPConnection {
 		}
 
 		// correlation tag, echoed in the SENT reply and in the TRACE_DATA push
-		const tag = Math.floor(Math.random() * 0x100000000);
+		if (![traceTag, traceAuth].every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff))
+			throw new Error('Trace tag and auth must be unsigned 32-bit integers');
+		const tag = traceTag || Math.floor(Math.random() * 0x100000000);
 		const w = new BufferWriter();
 		w.writeByte(CMD.SEND_TRACE_PATH);
 		w.writeUInt32LE(tag);
-		w.writeUInt32LE(0); // auth code
+		w.writeUInt32LE(traceAuth);
 		w.writeByte(pathSz); // flags: low 2 bits are the hash-size shift
 		w.writeBytes(route);
 
@@ -1025,6 +1191,14 @@ class ExtendedTCPConnection extends TCPConnection {
 		w.writeByte(0); // reserved
 		w.writeByte(mode);
 		return this._command(w.toBytes(), { resolveCode: RESP.OK, map: () => ({ success: true }) });
+	}
+
+	forceUnscoped() {
+		return this._command(Uint8Array.of(54, 1), { resolveCode: RESP.OK, map: () => ({ success: true }) });
+	}
+
+	clearDefaultFloodScope() {
+		return this._command(Uint8Array.of(CMD.SET_DEFAULT_FLOOD_SCOPE), { resolveCode: RESP.OK, map: () => ({ success: true }) });
 	}
 
 	setDefaultFloodScope(name, key) {

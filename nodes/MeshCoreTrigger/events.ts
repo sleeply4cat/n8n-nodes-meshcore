@@ -1,5 +1,6 @@
 import type { IDataObject, INodePropertyOptions } from 'n8n-workflow';
 
+import { CayenneLpp } from '../shared/vendor/meshcore-tcp';
 import type { SharedConnection } from '../shared/ConnectionManager';
 import { PushCodes } from '../shared/codes';
 import { enrichContactRecord } from '../shared/contactPath';
@@ -13,6 +14,7 @@ export const messageEvents = ['directMessage', 'channelMessage', 'channelData'];
  * subscribe to their code and forward the payload as-is.
  */
 export const directPushEvents: Record<string, number> = {
+	binaryResponse: PushCodes.BinaryResponse,
 	advert: PushCodes.Advert,
 	newAdvert: PushCodes.NewAdvert,
 	sendConfirmed: PushCodes.SendConfirmed,
@@ -32,6 +34,8 @@ export const directPushEvents: Record<string, number> = {
 
 /** UI options for the trigger's "events" multi-select. */
 export const eventOptions: INodePropertyOptions[] = [
+	{ name: 'Binary Response', value: 'binaryResponse', description: 'All binary replies and pushes, including responses to other clients' },
+	{ name: 'Telemetry Push', value: 'telemetryPush', description: 'Repeater telemetry matching a subscription tag' },
 	{ name: 'New Direct Message', value: 'directMessage', description: 'A direct (private) message was received' },
 	{ name: 'New Channel Message', value: 'channelMessage', description: 'A channel message was received' },
 	{ name: 'New Channel Data', value: 'channelData', description: 'Binary channel data was received' },
@@ -73,8 +77,27 @@ export function startSubscriptions(
 	conn: SharedConnection,
 	selectedEvents: string[],
 	emit: EmitFn,
+	pushTag?: number,
 ): Array<() => void> {
 	const unsubscribers: Array<() => void> = [];
+
+	if (selectedEvents.includes('telemetryPush') && pushTag !== undefined) {
+		unsubscribers.push(conn.subscribe(PushCodes.BinaryResponse, (payload) => {
+			const { tag, responseData } = payload as { tag: number; responseData: Uint8Array };
+			if (tag !== pushTag || !(responseData instanceof Uint8Array) || responseData.length < 7) return;
+			const bytes = Buffer.from(responseData);
+			const lpp = bytes.subarray(4);
+			let telemetry;
+			try {
+				telemetry = CayenneLpp.parse(Uint8Array.from(lpp));
+			} catch {
+				return;
+			}
+			if (telemetry.length) emit('telemetryPush', {
+				tag, timestamp: bytes.readUInt32LE(), lppSensorData: lpp.toString('hex'), telemetry,
+			});
+		}));
+	}
 
 	const selectedMessageTypes = messageEvents.filter((e) => selectedEvents.includes(e));
 	if (selectedMessageTypes.length > 0) {

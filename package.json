@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-meshcore",
-	"version": "0.9.0",
+	"version": "0.10.0",
 	"description": "n8n community nodes for MeshCore devices over TCP/WiFi",
 	"license": "MIT",
 	"homepage": "https://github.com/sleeply4cat/n8n-nodes-meshcore",
@@ -21,11 +21,13 @@
 	"scripts": {
 		"build": "n8n-node build && node scripts/bundle-vendor.mjs && node scripts/copy-codex.mjs",
 		"build:watch": "tsc --watch",
-		"dev": "n8n-node dev",
+		"dev": "bash scripts/dev-n8n.sh",
+		"dev:cli": "n8n-node dev",
 		"lint": "n8n-node lint",
 		"lint:fix": "n8n-node lint --fix",
 		"pretest": "npm run build",
-		"test": "node --test test/*.test.ts",
+		"test": "node --test test/unit/*.test.ts",
+		"test:integration": "bash test/integration/run.sh",
 		"prepack": "npm run build",
 		"release": "n8n-node release",
 		"prepublishOnly": "n8n-node prerelease"
@@ -46,15 +48,19 @@
 		]
 	},
 	"devDependencies": {
-		"@liamcottle/meshcore.js": "^1.13.0",
-		"@n8n/node-cli": "*",
+		"@liamcottle/meshcore.js": "1.15.1",
+		"@n8n/node-cli": "1.7.4",
 		"esbuild": "^0.28.0",
 		"eslint": "9.29.0",
+		"n8n-workflow": "2.50.15",
 		"prettier": "3.8.3",
 		"release-it": "20.0.1",
 		"typescript": "5.9.3"
 	},
 	"peerDependencies": {
 		"n8n-workflow": "*"
+	},
+	"allowScripts": {
+		"eslint-plugin-n8n-nodes-base": false
 	}
 }

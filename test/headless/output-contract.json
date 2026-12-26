@@ -1,0 +1,1028 @@
+{
+  "advert:flood": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "advert:zeroHop": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "channel:delete": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "channel:findByName": {
+    "$": "object",
+    "channelIdx": "number",
+    "name": "string",
+    "secret": "string"
+  },
+  "channel:findBySecret": {
+    "$": "object",
+    "channelIdx": "number",
+    "name": "string",
+    "secret": "string"
+  },
+  "channel:get": {
+    "$": "object",
+    "channelIdx": "number",
+    "name": "string",
+    "secret": "string"
+  },
+  "channel:getAll": {
+    "$": "array"
+  },
+  "channel:getAll[]": {
+    "$": "object",
+    "channelIdx": "number",
+    "name": "string",
+    "secret": "string"
+  },
+  "channel:sendData": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "channel:set": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "contact:addOrUpdate": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "contact:export": {
+    "$": "object",
+    "advert": "object",
+    "advert.feat1": "null",
+    "advert.feat2": "null",
+    "advert.lat": "number",
+    "advert.lon": "number",
+    "advert.name": "string",
+    "advert.publicKey": "string",
+    "advert.signatureValid": "boolean",
+    "advert.timestamp": "number",
+    "advert.type": "string",
+    "advertPacketBytes": "string"
+  },
+  "contact:findByName": {
+    "$": "object",
+    "advLat": "number",
+    "advLon": "number",
+    "advName": "string",
+    "flags": "number",
+    "lastAdvert": "number",
+    "lastMod": "number",
+    "outPath": "string",
+    "outPathHashSize": "null|number",
+    "outPathHops": "null|number",
+    "publicKey": "string",
+    "type": "number"
+  },
+  "contact:findByPublicKeyPrefix": {
+    "$": "object",
+    "advLat": "number",
+    "advLon": "number",
+    "advName": "string",
+    "flags": "number",
+    "lastAdvert": "number",
+    "lastMod": "number",
+    "outPath": "string",
+    "outPathHashSize": "null|number",
+    "outPathHops": "null|number",
+    "publicKey": "string",
+    "type": "number"
+  },
+  "contact:getAdvertPath": {
+    "$": "object",
+    "hashSize": "number",
+    "hops": "number",
+    "path": "string",
+    "recvTimestamp": "number"
+  },
+  "contact:getAll": {
+    "$": "array|object",
+    "contacts": "array",
+    "contacts[]": "object",
+    "contacts[].advLat": "number",
+    "contacts[].advLon": "number",
+    "contacts[].advName": "string",
+    "contacts[].flags": "number",
+    "contacts[].lastAdvert": "number",
+    "contacts[].lastMod": "number",
+    "contacts[].outPath": "string",
+    "contacts[].outPathHashSize": "null|number",
+    "contacts[].outPathHops": "null|number",
+    "contacts[].publicKey": "string",
+    "contacts[].type": "number",
+    "mostRecentLastmod": "number"
+  },
+  "contact:getAll[]": {
+    "$": "object",
+    "advLat": "number",
+    "advLon": "number",
+    "advName": "string",
+    "flags": "number",
+    "lastAdvert": "number",
+    "lastMod": "number",
+    "outPath": "string",
+    "outPathHashSize": "null|number",
+    "outPathHops": "null|number",
+    "publicKey": "string",
+    "type": "number"
+  },
+  "contact:getByKey": {
+    "$": "object",
+    "advLat": "number",
+    "advLon": "number",
+    "advName": "string",
+    "flags": "number",
+    "lastAdvert": "number",
+    "lastMod": "number",
+    "outPath": "string",
+    "outPathHashSize": "null|number",
+    "outPathHops": "null|number",
+    "publicKey": "string",
+    "type": "number"
+  },
+  "contact:import": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "contact:remove": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "contact:resetPath": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "contact:setPath": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "contact:share": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:exportPrivateKey": {
+    "$": "object",
+    "advName": "string",
+    "privateKey": "string",
+    "publicKey": "string"
+  },
+  "device:factoryReset": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:getAllowedRepeatFreq": {
+    "$": "object",
+    "ranges": "array",
+    "ranges[]": "object",
+    "ranges[].lowerFreq": "number",
+    "ranges[].upperFreq": "number"
+  },
+  "device:getAutoAddConfig": {
+    "$": "object",
+    "config": "number",
+    "maxHops": "number"
+  },
+  "device:getBatteryVoltage": {
+    "$": "object",
+    "batteryMilliVolts": "number",
+    "storageTotalKb": "number",
+    "storageUsedKb": "number"
+  },
+  "device:getCustomVars": {
+    "$": "object",
+    "raw": "string",
+    "vars": "object",
+    "vars.lab": "string"
+  },
+  "device:getDeviceInfo": {
+    "$": "object",
+    "blePin": "number",
+    "clientRepeat": "boolean",
+    "firmwareBuildDate": "string",
+    "firmwareVer": "number",
+    "firmwareVersion": "string",
+    "manufacturerName": "string",
+    "maxChannels": "number",
+    "maxContacts": "number",
+    "pathHashMode": "number",
+    "pathHashSize": "number"
+  },
+  "device:getDeviceTime": {
+    "$": "object",
+    "epochSecs": "number"
+  },
+  "device:getRadioParams": {
+    "$": "object",
+    "bandwidthKhz": "number",
+    "codingRate": "number",
+    "frequencyMhz": "number",
+    "maxTxPowerDbm": "number",
+    "spreadingFactor": "number",
+    "txPowerDbm": "number"
+  },
+  "device:getSelfInfo": {
+    "$": "object",
+    "advLat": "number",
+    "advLon": "number",
+    "advertLocPolicy": "number",
+    "manualAddContacts": "number",
+    "maxTxPower": "number",
+    "multiAcks": "number",
+    "name": "string",
+    "publicKey": "string",
+    "radioBw": "number",
+    "radioCr": "number",
+    "radioFreq": "number",
+    "radioSf": "number",
+    "telemetryModeBase": "number",
+    "telemetryModeEnv": "number",
+    "telemetryModeLoc": "number",
+    "txPower": "number",
+    "type": "number"
+  },
+  "device:getSelfTelemetry": {
+    "$": "object",
+    "lppSensorData": "string",
+    "publicKeyPrefix": "string",
+    "telemetry": "array",
+    "telemetry[]": "object",
+    "telemetry[].channel": "number",
+    "telemetry[].type": "number",
+    "telemetry[].value": "number"
+  },
+  "device:getStats": {
+    "$": "object",
+    "data": "object",
+    "data.batteryMilliVolts": "number",
+    "data.errors": "number",
+    "data.lastRssi": "number",
+    "data.lastSnr": "number",
+    "data.nRecvDirect": "number",
+    "data.nRecvErrors": "number",
+    "data.nRecvFlood": "number",
+    "data.nSentDirect": "number",
+    "data.nSentFlood": "number",
+    "data.noiseFloor": "number",
+    "data.queueLen": "number",
+    "data.recv": "number",
+    "data.rxAirSecs": "number",
+    "data.sent": "number",
+    "data.txAirSecs": "number",
+    "data.uptimeSecs": "number",
+    "raw": "string",
+    "type": "number"
+  },
+  "device:getTuningParams": {
+    "$": "object",
+    "airtimeFactor": "number",
+    "rxDelayBase": "number"
+  },
+  "device:reboot": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:runCliCommand": {
+    "$": "object",
+    "reply": "string"
+  },
+  "device:setAdvertLatLong": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setAdvertName": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setAutoAddConfig": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setCustomVar": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setDevicePin": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setDeviceTime": {
+    "$": "object",
+    "epochSeconds": "number",
+    "success": "boolean"
+  },
+  "device:setOtherParams": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setPathHashMode": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setRadioParams": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setTuningParams": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:setTxPower": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "device:sign": {
+    "$": "object",
+    "signature": "string"
+  },
+  "device:syncDeviceTime": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "diagnostics:awaitEvent": {
+    "$": "object",
+    "publicKey": "string"
+  },
+  "diagnostics:discoverPath": {
+    "$": "object",
+    "inPath": "string",
+    "inPathHashSize": "number",
+    "inPathHops": "number",
+    "outPath": "string",
+    "outPathHashSize": "null|number",
+    "outPathHops": "null|number",
+    "publicKeyPrefix": "string"
+  },
+  "diagnostics:getTelemetry": {
+    "$": "object",
+    "lppSensorData": "string",
+    "publicKeyPrefix": "string",
+    "telemetry": "array",
+    "telemetry[]": "object",
+    "telemetry[].channel": "number",
+    "telemetry[].type": "number",
+    "telemetry[].value": "number"
+  },
+  "diagnostics:sendBinaryRequest": {
+    "$": "object",
+    "decoded": "object",
+    "decoded.batteryMilliVolts": "number",
+    "decoded.clients": "array",
+    "decoded.clients[]": "object",
+    "decoded.clients[].permissions": "number",
+    "decoded.clients[].publicKeyPrefix": "string",
+    "decoded.clients[].role": "string",
+    "decoded.count": "number",
+    "decoded.directDuplicates": "number",
+    "decoded.errorEvents": "number",
+    "decoded.errorFlags": "array",
+    "decoded.firmwareVersion": "string",
+    "decoded.floodDuplicates": "number",
+    "decoded.lastRssi": "number",
+    "decoded.lastSnr": "number",
+    "decoded.neighbours": "array",
+    "decoded.nodeName": "string",
+    "decoded.noiseFloor": "number",
+    "decoded.ownerInfo": "string",
+    "decoded.packetsReceived": "number",
+    "decoded.packetsSent": "number",
+    "decoded.raw": "string",
+    "decoded.rawBytes": "number",
+    "decoded.readings": "array",
+    "decoded.readings[]": "object",
+    "decoded.readings[].avg": "number",
+    "decoded.readings[].channel": "number",
+    "decoded.readings[].max": "number",
+    "decoded.readings[].min": "number",
+    "decoded.readings[].type": "number",
+    "decoded.receiveErrors": "number",
+    "decoded.receivedDirect": "number",
+    "decoded.receivedFlood": "number",
+    "decoded.sentDirect": "number",
+    "decoded.sentFlood": "number",
+    "decoded.telemetry": "array",
+    "decoded.telemetry[]": "object",
+    "decoded.telemetry[].channel": "number",
+    "decoded.telemetry[].type": "number",
+    "decoded.telemetry[].value": "number",
+    "decoded.timestamp": "number",
+    "decoded.totalAirTimeSecs": "number",
+    "decoded.totalNeighboursCount": "number",
+    "decoded.totalRxAirTimeSecs": "number",
+    "decoded.trailingBytes": "string",
+    "decoded.txQueueLen": "number",
+    "decoded.uptimeSecs": "number",
+    "responseData": "string"
+  },
+  "diagnostics:sendPathDiscovery": {
+    "$": "object",
+    "estTimeout": "number",
+    "expectedAckCrc": "number",
+    "result": "number"
+  },
+  "diagnostics:sendRawData": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "diagnostics:sendRawPacket": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "diagnostics:tracePath": {
+    "$": "object",
+    "authCode": "number",
+    "flags": "number",
+    "hashSize": "number",
+    "hops": "number",
+    "lastSnr": "number",
+    "pathHashes": "string",
+    "pathLen": "number",
+    "pathSnrs": "array",
+    "pathSnrs[]": "number",
+    "reserved": "number",
+    "tag": "number"
+  },
+  "floodScope:clear": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "floodScope:clearDefault": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "floodScope:forceUnscoped": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "floodScope:getDefault": {
+    "$": "object",
+    "key": "string",
+    "name": "string"
+  },
+  "floodScope:set": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "floodScope:setDefault": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "message:awaitDelivery": {
+    "$": "object",
+    "ackCode": "number",
+    "delivered": "boolean",
+    "roundTrip": "null|number"
+  },
+  "message:getWaiting": {
+    "$": "array"
+  },
+  "message:getWaiting[]": {
+    "$": "object",
+    "contactMessage": "object",
+    "contactMessage.pathLen": "number",
+    "contactMessage.publicKeyPrefix": "string",
+    "contactMessage.senderTimestamp": "number",
+    "contactMessage.snr": "number",
+    "contactMessage.text": "string",
+    "contactMessage.txtType": "number"
+  },
+  "message:sendChannel": {
+    "$": "object",
+    "attempts": "number",
+    "delivered": "boolean",
+    "expectedPacketHash": "string",
+    "firstHeardHashSize": "number",
+    "firstHeardHops": "number",
+    "firstHeardPath": "string",
+    "firstHeardRssi": "number",
+    "firstHeardSnr": "number",
+    "firstRelayCandidates": "array",
+    "firstRelayCandidates[]": "object",
+    "firstRelayCandidates[].name": "string",
+    "firstRelayCandidates[].publicKey": "string",
+    "firstRelayCandidates[].type": "number",
+    "firstRelayHashPrefix": "string",
+    "success": "boolean"
+  },
+  "message:sendChannelWithNickname": {
+    "$": "object",
+    "attempts": "number",
+    "channelIdx": "number",
+    "delivered": "boolean",
+    "firstHeardHashSize": "number",
+    "firstHeardHops": "number",
+    "firstHeardPath": "string",
+    "firstHeardRssi": "number",
+    "firstHeardSnr": "number",
+    "firstRelayCandidates": "array",
+    "firstRelayCandidates[]": "object",
+    "firstRelayCandidates[].name": "string",
+    "firstRelayCandidates[].publicKey": "string",
+    "firstRelayCandidates[].type": "number",
+    "firstRelayHashPrefix": "string",
+    "nickname": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number",
+    "success": "boolean",
+    "truncated": "boolean"
+  },
+  "message:sendDirect": {
+    "$": "object",
+    "ackCode": "number",
+    "attempts": "number",
+    "delivered": "boolean",
+    "estTimeout": "number",
+    "expectedAckCrc": "number",
+    "phase": "string",
+    "result": "number",
+    "roundTrip": "number"
+  },
+  "message:sendDirectAwaitReply": {
+    "$": "object",
+    "ackCode": "number",
+    "attempts": "number",
+    "delivered": "boolean",
+    "estTimeout": "number",
+    "expectedAckCrc": "number",
+    "phase": "string",
+    "replied": "boolean",
+    "reply": "null|object",
+    "reply.pathLen": "number",
+    "reply.publicKeyPrefix": "string",
+    "reply.senderTimestamp": "number",
+    "reply.snr": "null|number",
+    "reply.text": "string",
+    "reply.txtType": "number",
+    "result": "number",
+    "roundTrip": "number"
+  },
+  "message:syncNext": {
+    "$": "object",
+    "contactMessage": "object",
+    "contactMessage.pathLen": "number",
+    "contactMessage.publicKeyPrefix": "string",
+    "contactMessage.senderTimestamp": "number",
+    "contactMessage.snr": "number",
+    "contactMessage.text": "string",
+    "contactMessage.txtType": "number",
+    "noMoreMessages": "boolean"
+  },
+  "repeater:getAccessLevel": {
+    "$": "object",
+    "permissions": "number",
+    "publicKeyPrefix": "string",
+    "role": "string"
+  },
+  "repeater:getAccessList": {
+    "$": "object",
+    "clients": "array",
+    "clients[]": "object",
+    "clients[].permissions": "number",
+    "clients[].publicKeyPrefix": "string",
+    "clients[].role": "string",
+    "count": "number"
+  },
+  "repeater:getAvgMinMax": {
+    "$": "object",
+    "readings": "array",
+    "readings[]": "object",
+    "readings[].avg": "number",
+    "readings[].channel": "number",
+    "readings[].max": "number",
+    "readings[].min": "number",
+    "readings[].type": "number",
+    "responseData": "string",
+    "timestamp": "number"
+  },
+  "repeater:getNeighbours": {
+    "$": "object",
+    "neighbours": "array",
+    "totalNeighboursCount": "number"
+  },
+  "repeater:getOwnerInfo": {
+    "$": "object",
+    "firmwareVersion": "string",
+    "nodeName": "string",
+    "ownerInfo": "string",
+    "raw": "string"
+  },
+  "repeater:getStatus": {
+    "$": "object",
+    "batteryMilliVolts": "number",
+    "directDuplicates": "number",
+    "errorEvents": "number",
+    "errorFlags": "array",
+    "floodDuplicates": "number",
+    "lastRssi": "number",
+    "lastSnr": "number",
+    "noiseFloor": "number",
+    "packetsReceived": "number",
+    "packetsSent": "number",
+    "publicKeyPrefix": "string",
+    "rawBytes": "number",
+    "receiveErrors": "number",
+    "receivedDirect": "number",
+    "receivedFlood": "number",
+    "sentDirect": "number",
+    "sentFlood": "number",
+    "statusData": "string",
+    "totalAirTimeSecs": "number",
+    "totalRxAirTimeSecs": "number",
+    "trailingBytes": "string",
+    "txQueueLen": "number",
+    "uptimeSecs": "number"
+  },
+  "repeater:hasConnection": {
+    "$": "object",
+    "connected": "boolean"
+  },
+  "repeater:login": {
+    "$": "object",
+    "firmwareLevel": "number",
+    "isAdmin": "boolean",
+    "permissions": "number",
+    "publicKeyPrefix": "string",
+    "reserved": "number",
+    "role": "string",
+    "serverTimestamp": "number"
+  },
+  "repeater:logout": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "repeater:sendAnonReq": {
+    "$": "object",
+    "estTimeout": "number",
+    "expectedAckCrc": "number",
+    "result": "number"
+  },
+  "repeater:sendCliCommand": {
+    "$": "object",
+    "replied": "boolean",
+    "response": "object",
+    "response.pathLen": "number",
+    "response.publicKeyPrefix": "string",
+    "response.senderTimestamp": "number",
+    "response.snr": "null",
+    "response.text": "string",
+    "response.txtType": "number"
+  },
+  "repeater:sendControlData": {
+    "$": "object",
+    "success": "boolean"
+  },
+  "repeater:subscribeTelemetry": {
+    "$": "object",
+    "durationSeconds": "number",
+    "pushTag": "number",
+    "scopeName": "string",
+    "subscribed": "boolean"
+  },
+  "repeater:unsubscribeTelemetry": {
+    "$": "object",
+    "subscribed": "boolean"
+  },
+  "trigger:advert": {
+    "$": "object",
+    "publicKey": "string"
+  },
+  "trigger:binaryResponse": {
+    "$": "object",
+    "reserved": "number",
+    "responseData": "string",
+    "tag": "number"
+  },
+  "trigger:channelData": {
+    "$": "object",
+    "channelIdx": "number",
+    "data": "string",
+    "dataLen": "number",
+    "dataType": "number",
+    "hops": "number",
+    "reserved1": "number",
+    "reserved2": "number",
+    "snr": "number",
+    "via": "string"
+  },
+  "trigger:channelMessage": {
+    "$": "object",
+    "author": "string",
+    "channelIdx": "number",
+    "hops": "number",
+    "rawText": "string",
+    "senderTimestamp": "number",
+    "snr": "number",
+    "text": "string",
+    "txtType": "number",
+    "via": "string"
+  },
+  "trigger:contactDeleted": {
+    "$": "object",
+    "publicKey": "string"
+  },
+  "trigger:contactsFull": {
+    "$": "object"
+  },
+  "trigger:controlData": {
+    "$": "object",
+    "hops": "number",
+    "payload": "string",
+    "rssi": "number",
+    "snr": "number"
+  },
+  "trigger:directMessage": {
+    "$": "object",
+    "hops": "number",
+    "publicKeyPrefix": "string",
+    "senderPrefix": "string",
+    "senderTimestamp": "number",
+    "snr": "number",
+    "text": "string",
+    "txtType": "number",
+    "via": "string"
+  },
+  "trigger:logRxData": {
+    "$": "object",
+    "lastRssi": "number",
+    "lastSnr": "number",
+    "raw": "string"
+  },
+  "trigger:loginFail": {
+    "$": "object",
+    "publicKeyPrefix": "string",
+    "reserved": "number"
+  },
+  "trigger:loginSuccess": {
+    "$": "object",
+    "firmwareLevel": "number",
+    "isAdmin": "boolean",
+    "permissions": "number",
+    "publicKeyPrefix": "string",
+    "reserved": "number",
+    "role": "string",
+    "serverTimestamp": "number"
+  },
+  "trigger:newAdvert": {
+    "$": "object",
+    "advLat": "number",
+    "advLon": "number",
+    "advName": "string",
+    "flags": "number",
+    "lastAdvert": "number",
+    "lastMod": "number",
+    "outPath": "string",
+    "outPathHashSize": "null|number",
+    "outPathHops": "null|number",
+    "publicKey": "string",
+    "type": "number"
+  },
+  "trigger:pathDiscoveryResponse": {
+    "$": "object",
+    "inPath": "string",
+    "inPathHashSize": "number",
+    "inPathHops": "number",
+    "outPath": "string",
+    "outPathHashSize": "null|number",
+    "outPathHops": "null|number",
+    "publicKeyPrefix": "string"
+  },
+  "trigger:pathUpdated": {
+    "$": "object",
+    "publicKey": "string"
+  },
+  "trigger:rawData": {
+    "$": "object",
+    "lastRssi": "number",
+    "lastSnr": "number",
+    "payload": "string",
+    "reserved": "number"
+  },
+  "trigger:sendConfirmed": {
+    "$": "object",
+    "ackCode": "number",
+    "roundTrip": "number"
+  },
+  "trigger:statusResponse": {
+    "$": "object",
+    "batteryMilliVolts": "number",
+    "directDuplicates": "number",
+    "errorEvents": "number",
+    "errorFlags": "array",
+    "floodDuplicates": "number",
+    "lastRssi": "number",
+    "lastSnr": "number",
+    "noiseFloor": "number",
+    "packetsReceived": "number",
+    "packetsSent": "number",
+    "publicKeyPrefix": "string",
+    "rawBytes": "number",
+    "receiveErrors": "number",
+    "receivedDirect": "number",
+    "receivedFlood": "number",
+    "sentDirect": "number",
+    "sentFlood": "number",
+    "statusData": "string",
+    "totalAirTimeSecs": "number",
+    "totalRxAirTimeSecs": "number",
+    "trailingBytes": "string",
+    "txQueueLen": "number",
+    "uptimeSecs": "number"
+  },
+  "trigger:telemetryPush": {
+    "$": "object",
+    "lppSensorData": "string",
+    "tag": "number",
+    "telemetry": "array",
+    "telemetry[]": "object",
+    "telemetry[].channel": "number",
+    "telemetry[].type": "number",
+    "telemetry[].value": "number",
+    "timestamp": "number"
+  },
+  "trigger:telemetryResponse": {
+    "$": "object",
+    "lppSensorData": "string",
+    "publicKeyPrefix": "string",
+    "telemetry": "array",
+    "telemetry[]": "object",
+    "telemetry[].channel": "number",
+    "telemetry[].type": "number",
+    "telemetry[].value": "number"
+  },
+  "trigger:traceData": {
+    "$": "object",
+    "authCode": "number",
+    "flags": "number",
+    "hashSize": "number",
+    "hops": "number",
+    "lastSnr": "number",
+    "pathHashes": "string",
+    "pathLen": "number",
+    "pathSnrs": "array",
+    "pathSnrs[]": "number",
+    "reserved": "number",
+    "tag": "number"
+  },
+  "utilities:decode": {
+    "$": "object",
+    "decrypted": "object",
+    "decrypted.attempt": "number",
+    "decrypted.author": "string",
+    "decrypted.channelName": "string",
+    "decrypted.data": "string",
+    "decrypted.destHash": "string",
+    "decrypted.extra": "string",
+    "decrypted.extraType": "number",
+    "decrypted.hops": "number",
+    "decrypted.identityName": "string",
+    "decrypted.pathHashSize": "number",
+    "decrypted.peerName": "string",
+    "decrypted.peerPublicKey": "string",
+    "decrypted.rawText": "string",
+    "decrypted.returnPath": "string",
+    "decrypted.senderPrefix": "string",
+    "decrypted.srcHash": "string",
+    "decrypted.text": "string",
+    "decrypted.textType": "number",
+    "decrypted.timestamp": "number",
+    "decrypted.txtType": "number",
+    "hops": "number",
+    "packet": "string",
+    "packetHash": "string",
+    "parsed": "null|object",
+    "parsed.ack_code": "string",
+    "parsed.dest": "number",
+    "parsed.encrypted": "string",
+    "parsed.feat1": "null",
+    "parsed.feat2": "null",
+    "parsed.lat": "null|number",
+    "parsed.lon": "null|number",
+    "parsed.name": "string",
+    "parsed.publicKey": "string",
+    "parsed.signatureValid": "boolean",
+    "parsed.src": "number|string",
+    "parsed.timestamp": "number",
+    "parsed.type": "string",
+    "path": "string",
+    "pathHashSize": "number",
+    "pathHashes": "array",
+    "pathHashes[]": "string",
+    "payload": "string",
+    "payloadType": "number",
+    "payloadTypeName": "null|string",
+    "payloadVersion": "number",
+    "routeType": "number",
+    "routeTypeName": "string",
+    "transportCode1": "null|number",
+    "transportCode2": "null|number",
+    "undecryptedReason": "string"
+  },
+  "utilities:encodeAck": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number"
+  },
+  "utilities:encodeAdvert": {
+    "$": "object",
+    "appData": "string",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number",
+    "publicKey": "string",
+    "signature": "string",
+    "timestamp": "number"
+  },
+  "utilities:encodeAnonRequest": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number",
+    "senderPublicKey": "string"
+  },
+  "utilities:encodeChannelData": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number"
+  },
+  "utilities:encodeChannelMessage": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number",
+    "timestamp": "number",
+    "truncated": "boolean"
+  },
+  "utilities:encodeControlData": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number"
+  },
+  "utilities:encodeDirectDatagram": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number",
+    "senderPublicKey": "string"
+  },
+  "utilities:encodeDirectMessage": {
+    "$": "object",
+    "expectedAck": "null|string",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number",
+    "senderPublicKey": "string",
+    "timestamp": "number"
+  },
+  "utilities:encodeMultipart": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number"
+  },
+  "utilities:encodePathReturn": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number",
+    "senderPublicKey": "string"
+  },
+  "utilities:encodeRawCustom": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number"
+  },
+  "utilities:encodeRawFrame": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number"
+  },
+  "utilities:encodeTrace": {
+    "$": "object",
+    "packet": "string",
+    "packetBytes": "number",
+    "packetHash": "string",
+    "pathHashSize": "number",
+    "tag": "number"
+  }
+}

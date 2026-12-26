@@ -18,6 +18,8 @@ const MAX_PATH_HOPS = 0x3f;
 export function decodeOutPathLen(
 	outPathLen: number,
 ): { hops: number; hashSize: number; bytes: number } | null {
+	// meshcore.js reads this wire byte as int8, including valid three-byte paths.
+	if (outPathLen >= -128 && outPathLen < -64) outPathLen += 256;
 	if (!Number.isFinite(outPathLen) || outPathLen < 0 || outPathLen === 0xff) {
 		return null;
 	}
@@ -40,6 +42,7 @@ export function encodePathLen(hops: number, hashSize = 1): number {
 	if (!Number.isInteger(hashSize) || hashSize < 1 || hashSize > 3) {
 		throw new Error(`Invalid path hash size (${hashSize}); must be 1-3`);
 	}
+	if (hops * hashSize > 64) throw new Error('A route cannot exceed 64 bytes');
 	return ((hashSize - 1) << 6) | hops;
 }
 

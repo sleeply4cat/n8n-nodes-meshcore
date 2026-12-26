@@ -1,7 +1,11 @@
+import { meshCoreTcpApiTest } from '../nodes/shared/credentialTest';
 import type { Icon, ICredentialType, INodeProperties } from 'n8n-workflow';
 
 export class MeshCoreTcpApi implements ICredentialType {
 	name = 'meshCoreTcpApi';
+
+	// n8n 2.x may not index testedBy for custom extensions.
+	test = meshCoreTcpApiTest;
 
 	displayName = 'MeshCore TCP API';
 
@@ -27,6 +31,7 @@ export class MeshCoreTcpApi implements ICredentialType {
 			required: true,
 			description: 'TCP port the companion_radio_wifi firmware listens on',
 		},
+		// eslint-disable-next-line @n8n/community-nodes/credential-unnecessary-password -- Existing PINs must remain masked.
 		{
 			displayName: 'Device PIN',
 			name: 'devicePin',
@@ -34,7 +39,7 @@ export class MeshCoreTcpApi implements ICredentialType {
 			typeOptions: { password: true },
 			default: undefined,
 			description:
-				'Optional connection PIN, only if the firmware enforces one over TCP. Leave empty if unsure.',
+				'Reserved for compatibility. The TCP transport does not send this value.',
 		},
 	];
 }

@@ -1,0 +1,4 @@
+build/
+build.log
+.crypto
+.ruff_cache/

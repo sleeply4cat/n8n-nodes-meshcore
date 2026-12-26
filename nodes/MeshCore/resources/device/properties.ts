@@ -1,0 +1,313 @@
+import type { INodeProperties } from 'n8n-workflow';
+import { showFor } from '../../displayOptions';
+
+/** Two bits per telemetry class, as CMD_SET_OTHER_PARAMS packs them. */
+const TELEMETRY_MODE_OPTIONS = [
+	{ name: 'Disabled', value: 0 },
+	{ name: 'Always', value: 1 },
+	{ name: 'Device Only', value: 2 },
+	{ name: 'Contacts Only', value: 3 },
+];
+
+export const deviceSelector: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['device'] } },
+	default: 'getSelfInfo',
+	options: [
+		{ name: 'Export Private Key', value: 'exportPrivateKey', action: 'Export the device private key', description: 'Read the device identity private key so packets addressed to it can be decrypted elsewhere (sensitive)' },
+		{ name: 'Factory Reset', value: 'factoryReset', action: 'Factory reset the device', description: 'Erase the filesystem and reboot (destructive)' },
+		{ name: 'Get Allowed Repeat Frequencies', value: 'getAllowedRepeatFreq', action: 'Get allowed repeat frequencies', description: 'Read the permitted repeater frequency ranges' },
+		{ name: 'Get Auto Add Config', value: 'getAutoAddConfig', action: 'Get auto add config', description: 'Read the automatic contact-add configuration' },
+		{ name: 'Get Battery Voltage', value: 'getBatteryVoltage', action: 'Get battery voltage', description: 'Read battery and storage status' },
+		{ name: 'Get Custom Variables', value: 'getCustomVars', action: 'Get custom variables', description: 'Read device custom variables/settings' },
+		{ name: 'Get Device Info', value: 'getDeviceInfo', action: 'Get device info', description: 'Read firmware version, capacities, path-hash mode and client-repeat flag' },
+		{ name: 'Get Device Time', value: 'getDeviceTime', action: 'Get device time', description: 'Read the device RTC clock' },
+		{ name: 'Get Radio Parameters', value: 'getRadioParams', action: 'Get radio parameters', description: 'Read the LoRa frequency, bandwidth, spreading factor, coding rate and TX power' },
+		{ name: 'Get Self Info', value: 'getSelfInfo', action: 'Get device self info', description: 'Read identity and radio configuration (AppStart)' },
+		{ name: 'Get Self Telemetry', value: 'getSelfTelemetry', action: 'Get telemetry from this device', description: 'Read this device\'s own battery and sensors — no radio, contact or login needed' },
+		{ name: 'Get Stats', value: 'getStats', action: 'Get device stats', description: 'Read core/radio/packet statistics' },
+		{ name: 'Get Tuning Parameters', value: 'getTuningParams', action: 'Get tuning parameters', description: 'Read rx-delay and airtime-factor tuning' },
+		{ name: 'Reboot', value: 'reboot', action: 'Reboot the device', description: 'Reboot the MeshCore device' },
+		{ name: 'Run CLI Command', value: 'runCliCommand', action: 'Run a local CLI command', description: 'Execute on the companion itself (protocol v14+). Commands can change settings or transmit.' },
+		{ name: 'Set Advert Location', value: 'setAdvertLatLong', action: 'Set advert location', description: 'Set the advertised latitude/longitude' },
+		{ name: 'Set Advert Name', value: 'setAdvertName', action: 'Set advert name', description: 'Set the node name advertised to the mesh' },
+		{ name: 'Set Auto Add Config', value: 'setAutoAddConfig', action: 'Set auto add config', description: 'Configure automatic contact adding' },
+		{ name: 'Set Custom Variable', value: 'setCustomVar', action: 'Set a custom variable', description: 'Set a device custom variable/setting' },
+		{ name: 'Set Device Pin', value: 'setDevicePin', action: 'Set device pin', description: 'Set or clear the connection PIN (0 to clear)' },
+		{ name: 'Set Device Time', value: 'setDeviceTime', action: 'Set device time', description: 'Set the device RTC clock' },
+		{ name: 'Set Other Parameters', value: 'setOtherParams', action: 'Set other parameters', description: 'Set manual contact add, telemetry sharing modes, advert location policy and multi-acks' },
+		{ name: 'Set Path Hash Mode', value: 'setPathHashMode', action: 'Set path hash mode', description: 'Set the path hashing mode (0-2)' },
+		{ name: 'Set Radio Parameters', value: 'setRadioParams', action: 'Set radio parameters', description: 'Set the LoRa frequency, bandwidth, spreading factor and coding rate' },
+		{ name: 'Set Tuning Parameters', value: 'setTuningParams', action: 'Set tuning parameters', description: 'Set the rx-delay base and airtime factor' },
+		{ name: 'Set TX Power', value: 'setTxPower', action: 'Set transmit power', description: 'Set the LoRa transmit power (dBm)' },
+		{ name: 'Sign Data', value: 'sign', action: 'Sign data', description: 'Sign arbitrary data with this device\'s own identity key' },
+		{ name: 'Sync Device Time', value: 'syncDeviceTime', action: 'Sync device time', description: 'Set the device clock to the current host time' },
+	],
+};
+
+export const epochSecondsFields: INodeProperties[] = [
+	// device time
+	{
+		displayName: 'Epoch Seconds',
+		name: 'epochSeconds',
+		type: 'number',
+		default: 0,
+		description: 'Unix time in seconds; leave 0 to use the current host time',
+		displayOptions: showFor('device', ['setDeviceTime']),
+	},
+];
+
+export const radioAndTelemetryFields: INodeProperties[] = [
+	{
+		displayName: 'Include Storage',
+		name: 'includeStorage',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to include used and total storage in KiB when reported by the firmware',
+		displayOptions: showFor('device', ['getBatteryVoltage']),
+	},
+	{
+		displayName: 'TX Power (dBm)',
+		name: 'txPower',
+		type: 'number',
+		default: 20,
+		required: true,
+		displayOptions: showFor('device', ['setTxPower']),
+	},
+	// radio parameters — the firmware applies all four in one write, so the node sends all
+	// four every time. Read the current values with Get Radio Parameters first: anything
+	// left at its default here overwrites what the device had.
+	{
+		displayName: 'Frequency (MHz)',
+		name: 'frequencyMhz',
+		type: 'number',
+		default: 869.525,
+		required: true,
+		typeOptions: { minValue: 150, maxValue: 2500, numberPrecision: 3 },
+		description:
+			'LoRa centre frequency. Every node on the mesh must agree — changing this alone takes the device off the mesh.',
+		displayOptions: showFor('device', ['setRadioParams']),
+	},
+	{
+		displayName: 'Bandwidth (kHz)',
+		name: 'bandwidthKhz',
+		type: 'number',
+		default: 250,
+		required: true,
+		typeOptions: { minValue: 7, maxValue: 500, numberPrecision: 2 },
+		displayOptions: showFor('device', ['setRadioParams']),
+	},
+	{
+		displayName: 'Spreading Factor',
+		name: 'spreadingFactor',
+		type: 'number',
+		default: 11,
+		required: true,
+		typeOptions: { minValue: 5, maxValue: 12 },
+		description: 'LoRa spreading factor, 5-12. Higher reaches further but is slower.',
+		displayOptions: showFor('device', ['setRadioParams']),
+	},
+	{
+		displayName: 'Coding Rate',
+		name: 'codingRate',
+		type: 'number',
+		default: 5,
+		required: true,
+		typeOptions: { minValue: 5, maxValue: 8 },
+		description: 'LoRa coding rate denominator, 5-8 (4/5 to 4/8)',
+		displayOptions: showFor('device', ['setRadioParams']),
+	},
+	{
+		displayName: 'Client Repeat',
+		name: 'clientRepeat',
+		type: 'boolean',
+		default: false,
+		description:
+			'Whether the companion also repeats traffic. The firmware rewrites this flag on every radio-parameter write, so set it deliberately here — read the current value with Get Device Info first. It requires a frequency inside the permitted ranges from Get Allowed Repeat Frequencies, otherwise the device rejects the whole write.',
+		displayOptions: showFor('device', ['setRadioParams']),
+	},
+	{
+		displayName: 'RX Delay Base',
+		name: 'rxDelayBase',
+		type: 'number',
+		default: 0,
+		required: true,
+		typeOptions: { minValue: 0, maxValue: 20, numberPrecision: 3 },
+		description: 'Receive-delay base used by the MAC back-off, 0-20 (firmware default 0)',
+		displayOptions: showFor('device', ['setTuningParams']),
+	},
+	{
+		displayName: 'Airtime Factor',
+		name: 'airtimeFactor',
+		type: 'number',
+		default: 1,
+		required: true,
+		typeOptions: { minValue: 0, maxValue: 9, numberPrecision: 3 },
+		description: 'Airtime budget multiplier, 0-9 (firmware default 1)',
+		displayOptions: showFor('device', ['setTuningParams']),
+	},
+	{
+		displayName: 'I Understand the Risk',
+		name: 'confirmExport',
+		type: 'boolean',
+		default: false,
+		description:
+			'Whether to really export the key. It is the device\'s identity: whoever holds it can read every direct message sent to this node and can send messages as it. The value lands in this execution\'s data and in any log or store the workflow writes to, and it cannot be rotated without re-keying the node and re-adding it to every contact.',
+		displayOptions: showFor('device', ['exportPrivateKey']),
+	},
+	// Other parameters. The firmware writes all of these in one command and keeps nothing
+	// from the previous value, so read Get Self Info first and re-send what you want kept.
+	{
+		displayName: 'Manual Add Contacts',
+		name: 'manualAddContacts',
+		type: 'boolean',
+		default: false,
+		description: 'Whether new contacts must be added by hand instead of automatically',
+		displayOptions: showFor('device', ['setOtherParams']),
+	},
+	{
+		displayName: 'Telemetry Mode (Base)',
+		name: 'telemetryModeBase',
+		type: 'options',
+		default: 0,
+		options: TELEMETRY_MODE_OPTIONS,
+		description: 'Who may read battery and basic device telemetry',
+		displayOptions: showFor('device', ['setOtherParams']),
+	},
+	{
+		displayName: 'Telemetry Mode (Location)',
+		name: 'telemetryModeLoc',
+		type: 'options',
+		default: 0,
+		options: TELEMETRY_MODE_OPTIONS,
+		description: 'Who may read location telemetry',
+		displayOptions: showFor('device', ['setOtherParams']),
+	},
+	{
+		displayName: 'Telemetry Mode (Environment)',
+		name: 'telemetryModeEnv',
+		type: 'options',
+		default: 0,
+		options: TELEMETRY_MODE_OPTIONS,
+		description: 'Who may read environment sensor telemetry',
+		displayOptions: showFor('device', ['setOtherParams']),
+	},
+	{
+		displayName: 'Advert Location Policy',
+		name: 'advertLocPolicy',
+		type: 'number',
+		default: 0,
+		typeOptions: { minValue: 0, maxValue: 255 },
+		description: 'How much location detail the device puts in its adverts',
+		displayOptions: showFor('device', ['setOtherParams']),
+	},
+	{
+		displayName: 'Multi Acks',
+		name: 'multiAcks',
+		type: 'number',
+		default: 0,
+		typeOptions: { minValue: 0, maxValue: 255 },
+		description: 'How many acknowledgements the device sends per delivered message',
+		displayOptions: showFor('device', ['setOtherParams']),
+	},
+	{
+		displayName: 'Stats Type',
+		name: 'statsType',
+		type: 'options',
+		default: 0,
+		options: [
+			{ name: 'Core', value: 0 },
+			{ name: 'Radio', value: 1 },
+			{ name: 'Packets', value: 2 },
+		],
+		displayOptions: showFor('device', ['getStats']),
+	},
+];
+
+export const signingFields: INodeProperties[] = [
+	{
+		displayName: 'Data',
+		name: 'data',
+		type: 'string',
+		default: '',
+		required: true,
+		description: 'Data to sign, as hex',
+		displayOptions: showFor('device', ['sign']),
+	},
+];
+
+export const deviceSettingsFields: INodeProperties[] = [
+	{
+		displayName: 'Local Command', name: 'localCommand', type: 'string', default: '', required: true,
+		displayOptions: showFor('device', ['runCliCommand']),
+		description: 'One command for the local companion. Some commands change settings or transmit.',
+	},
+
+	{
+		displayName: 'Pin',
+		name: 'pin',
+		type: 'number',
+		default: 0,
+		required: true,
+		description: 'Connection PIN (a 6-digit number, or 0 to clear)',
+		displayOptions: showFor('device', ['setDevicePin']),
+	},
+	{
+		displayName: 'Variable Name',
+		name: 'varName',
+		type: 'string',
+		default: '',
+		required: true,
+		description: 'Custom variable/setting name',
+		displayOptions: showFor('device', ['setCustomVar']),
+	},
+	{
+		displayName: 'Variable Value',
+		name: 'varValue',
+		type: 'string',
+		default: '',
+		required: true,
+		description: 'Custom variable/setting value',
+		displayOptions: showFor('device', ['setCustomVar']),
+	},
+	{
+		displayName: 'Path Hash Mode',
+		name: 'pathHashMode',
+		type: 'options',
+		default: 0,
+		options: [
+			{ name: 'Mode 0', value: 0 },
+			{ name: 'Mode 1', value: 1 },
+			{ name: 'Mode 2', value: 2 },
+		],
+		displayOptions: showFor('device', ['setPathHashMode']),
+	},
+	{
+		displayName: 'Auto Add Config',
+		name: 'autoAddConfig',
+		type: 'number',
+		default: 0,
+		required: true,
+		description: 'Auto-add configuration bitfield',
+		displayOptions: showFor('device', ['setAutoAddConfig']),
+	},
+	{
+		displayName: 'Auto Add Max Hops',
+		name: 'autoAddMaxHops',
+		type: 'number',
+		default: 0,
+		description: 'Maximum hops for auto-added contacts',
+		displayOptions: showFor('device', ['setAutoAddConfig']),
+	},
+	{
+		displayName: 'Confirm',
+		name: 'confirm',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to confirm this destructive factory reset',
+		displayOptions: showFor('device', ['factoryReset']),
+	},
+];

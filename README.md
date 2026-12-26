@@ -15,12 +15,13 @@ Two nodes are provided:
 > **Self-hosted only.** These nodes open a raw TCP socket to your device, which the
 > n8n Cloud sandbox does not allow. They are intended for self-hosted n8n.
 
+[Карта покрытия, параметры, результаты, сценарии и план проверок](FEATURES.ru.md)
+
 ## Requirements
 
 - A self-hosted n8n instance.
-- To develop: **Node.js 22** for install/build/test (`@n8n/node-cli` requires Node ≥ 20.12,
-  and the dev dependency `isolated-vm@6` does not compile on Node 26). Running current n8n
-  itself (2.37+) needs Node ≥ 24 — see Development.
+- For development, use **Node.js 26.15.1** and its bundled npm (see Development).
+  CI exercises the same package in self-hosted n8n **2.50.20** and **3.7.6**.
 - A MeshCore device running `companion_radio_wifi`, reachable over your LAN on TCP
   (default port `5000`).
 
@@ -37,7 +38,7 @@ Or build and link locally (see [Development](#development)).
 |---|---|
 | **Host** | IP/hostname of the device (e.g. `10.1.0.226`) |
 | **Port** | TCP port (default `5000`) |
-| **Device PIN** | Optional connection PIN, only if the firmware enforces one over TCP |
+| **Device PIN** | Reserved for compatibility. The TCP transport does not send this value. |
 
 Use **Test** on the credential to verify connectivity — it opens a short-lived TCP
 connection to the device.
@@ -46,14 +47,14 @@ connection to the device.
 
 | Resource | Operations |
 |---|---|
-| **Device** | Get Self Info, Get Device Info, Get/Set Radio Parameters, Get Battery Voltage, Get/Set/Sync Device Time, Set Advert Name, Set Advert Lat/Long, Set TX Power, Get Stats, Reboot, Set Device Pin, Get/Set Custom Variable(s), Get/Set Tuning Parameters, Get Allowed Repeat Frequencies, Get/Set Auto Add Config, Set Path Hash Mode, Set Other Parameters, Sign Data, Get Self Telemetry, Export Private Key, Factory Reset |
+| **Device** | Get Self Info, Get Device Info, Get/Set Radio Parameters, Get Battery Voltage, Get/Set/Sync Device Time, Set Advert Name, Set Advert Lat/Long, Set TX Power, Get Stats, Reboot, Set Device Pin, Get/Set Custom Variable(s), Get/Set Tuning Parameters, Get Allowed Repeat Frequencies, Get/Set Auto Add Config, Set Path Hash Mode, Set Other Parameters, Sign Data, Get Self Telemetry, Run CLI Command, Export Private Key, Factory Reset |
 | **Contact** | Get Many, Get by Key, Get Advert Path, Find by Name, Find by Public Key Prefix, Add or Update, Set Path, Reset Path, Share, Export, Import, Remove |
 | **Message** | Send Direct Message (toggle: Reliable Delivery), Send Direct Message and Await Reply (toggle: Reliable Delivery), Send Channel Message (toggle: Reliable Delivery), Send Channel Message With Custom Nickname (toggle: Reliable Delivery), Await Delivery, Get Waiting Messages, Sync Next Message |
-| **Channel** | Get Channel, Get Many, Set, Delete, Send Data, Find by Name, Find by Secret |
+| **Channel** | Get, Get Many, Set, Delete, Send Data, Find by Name, Find by Secret |
 | **Advert** | Send Flood Advert, Send Zero-Hop Advert |
 | **Diagnostics** | Get Telemetry, Trace Path, Send Binary Request, Send Path Discovery, Discover Path, Await Event, Send Raw Data, Send Raw Packet |
-| **Repeater** | Login, Logout, Has Connection, Get Status, Get Neighbours, Get Access List, Get Owner Info, Get Avg Min Max, Send CLI Command, Send Anonymous Request, Send Control Data |
-| **Flood Scope** | Set Scope, Clear Scope, Get Default, Set Default |
+| **Repeater** | Login, Logout, Has Connection, Get Status, Get Neighbours, Get Access Level, Get Access List, Subscribe Telemetry, Unsubscribe Telemetry, Get Owner Info, Get Avg Min Max, Send CLI Command, Send Anonymous Request, Send Control Data |
+| **Flood Scope** | Set Scope, Clear Scope, Force Unscoped, Get Default, Set Default, Clear Default |
 | **Utility** | Decode Packet, and Encode for every payload type: ACK, Advert, Anonymous Request, Channel Datagram, Channel Message, Control Data, Direct Datagram, Direct Message, Multipart, Path Return, Raw Custom, Raw Frame, Trace — all without a device |
 
 Binary fields (public keys, secrets, payloads, signatures) are entered/returned as **hex
@@ -63,13 +64,52 @@ strings**.
 
 New Direct Message, New Channel Message, New Channel Data, New Advert, New Advert (Manual
 Add), Message Delivery Confirmed, Path Updated, Status Response, Login Success/Failed,
-Telemetry Response, Trace Data, Raw Data (sniffer), Log RX Data (sniffer), Path Discovery
+Telemetry Response, Binary Response, Telemetry Push, Trace Data, Raw Data (sniffer), Log RX Data (sniffer), Path Discovery
 Response, Control Data, Contact Deleted, Contacts Full.
 
 The message events are driven by the `MSG_WAITING` push: on each signal the node drains
 queued messages and emits one item per message, routed by type (direct/channel/channel
 data). Draining always consumes the whole device queue, so select every message type you
 care about on a single trigger node. Each emitted item is tagged with an `event` field.
+
+### MeshCore 1.19 telemetry
+
+Choose **Telemetry Push** and set the same nonzero **Push Tag** on the trigger and
+**Repeater → Subscribe Telemetry**. The trigger listens passively by default.
+Alternatively enable **Manage Subscription** to send the request on activation
+and renew it at 80% of the duration granted by the repeater. Use one manager per
+companion and repeater. A new subscription replaces the previous one. Closing the
+workflow stops renewal and lets the remote subscription expire. To stop it immediately,
+disable the manager first and run **Unsubscribe Telemetry**. A failed renewal raises
+a trigger error and stops renewal. Reactivate after correcting the cause.
+
+The repeater needs at least read access and a concrete request region or default region.
+The stock firmware samples every 60 seconds and caps subscriptions at 3600 seconds.
+The minimum deltas are scalar Cayenne LPP records (14 bytes total). For example,
+`0174000a0167000a` monitors changes greater than 0.10 V or 1 °C on channel 1.
+A push includes `tag`, `timestamp`, `lppSensorData` (hex including padding) and `telemetry`.
+
+**Binary Response** emits all binary frames, including replies to other clients.
+The frame has no sender key. Assign different tags to different repeaters, outside
+the range of current Unix timestamps. A tag filters traffic and cannot authenticate
+the sender. Selecting both events can emit two items for the same frame.
+
+### Companion and repeater controls
+
+**Device → Run CLI Command** runs on the companion (protocol v14+). Commands can
+change settings, transmit, or restart the device. A restart can interrupt the reply.
+**Repeater → Send CLI Command** addresses the remote node.
+
+**Login** retains `reserved` and `publicKeyPrefix` and reports `isAdmin`, `permissions`,
+`role`, `serverTimestamp` and `firmwareLevel`. Missing extensions are null on legacy
+frames. **Get Access Level** requires access to the admin ACL and returns only the
+matching companion entry. Missing or ambiguous prefixes give an unknown role.
+**Has Connection** checks keep-alive state. A repeater can grant admin without keep-alive.
+Status preserves the numeric `errorEvents` and adds `errorFlags`.
+
+**Clear Scope** restores the saved default. **Force Unscoped** (protocol v12+)
+bypasses it for the shared companion until the override is reset. **Clear Default**
+erases the saved scope. These settings affect other clients on the same companion.
 
 ### Channel message fields
 
@@ -131,9 +171,9 @@ single synchronous node, so you don't need a second trigger plus shared state:
 - Standalone *Message → Await Delivery* (by `ackCode`) and *Diagnostics → Await Event* are
   building blocks if you need to wait separately from sending.
 
-Message text type (Plain / CLI Data / Signed Plain) is selectable on the direct-send
-operations. Public keys, secrets and paths are hex strings on both input and output, so a
-received message's sender key pipes straight into a send node.
+Use Plain for reliable direct delivery. CLI messages have no delivery ACK.
+Public keys, secrets and paths are hex strings. Resolve an incoming six-byte
+sender prefix to a full contact key before replying.
 
 ## Utility resource — decoding and encoding packets
 
@@ -240,12 +280,41 @@ has no runtime dependencies and pulls in no native `serialport`. Commands missin
 `meshcore.js` are added by a small subclass (`scripts/vendor/meshcore-extended.mjs`),
 grounded in the firmware's command/response layouts.
 
-> ⚠️ The extended ("gap") commands and their response parsing were verified against the
-> MeshCore firmware source (`MyMesh.cpp`) and then exercised on real hardware (Heltec CT62,
-> firmware v1.14.1 and v1.16.0). These remain source-verified only, because the firmware is
-> too old or the state is hard to provoke: *Set/Get Default Flood Scope* (opcodes 63/64),
-> `LoginFail` (0x86), `ContactDeleted` / `ContactsFull` (0x8F / 0x90), *Set Radio
-> Parameters* and *Send Raw Data*.
+### Compatibility and validation in 0.10.0
+
+The package bundles meshcore.js 1.15.1. The [Linux test harness](https://github.com/sleeply4cat/n8n-nodes-meshcore/tree/v0.10.0/test/headless)
+runs the firmware handlers with simulated radio, storage and clocks. Each row below
+was exercised with the packaged nodes in n8n 2.50.20 and 3.7.6.
+
+| Companion and Repeater | Protocol | Operations | Events | Limitations |
+|---|---|---:|---:|---|
+| 1.16.0 and 1.17.1 | 13 | 95 | 19 | No local CLI or telemetry subscriptions |
+| 1.18.0 | 14 | 96 | 19 | Requires a 1.19.0 repeater for telemetry subscriptions |
+| 1.19.0 | 14 | 98 | 20 | All listed scenarios passed |
+
+History tests use Sensor 1.19.0 throughout. Login Fail uses an injected failure frame.
+The release checks also ran a live webhook → Get Device Time workflow through a shared
+TCP multiplexer on both n8n versions with a physical 1.16.0 companion. Separate
+read-only checks confirmed the companion's admin role and a direct repeater status
+response. Writes, resets and message delivery were tested in isolation.
+
+### Upgrading from 0.9.0
+
+Existing node IDs, operation IDs and credentials still work. Review these workflows
+before upgrading.
+
+- Channel indices must be integers in 0–255 and refer to configured device slots.
+  Set Channel accepts a 16-byte secret and a 1–31 byte UTF-8 name without NUL.
+  Use Delete to clear a slot. Channel data types must be integers in 1–65535.
+- Import checks the advert signature and reads back the contact. If firmware
+  discards a duplicate after Share and Remove, supply a fresh advert.
+- Reply waits drain pending messages first. Existing subscribers receive the
+  backlog. Without a subscriber those messages are consumed. Only one wait per
+  sender prefix can run on a shared connection. The first new message from that
+  prefix can still be unrelated to the question.
+- Signed Plain is receive-only on the companion. Read the room author's prefix
+  from `senderPrefix` separately from `text`. Login returns additional role and
+  firmware fields. Update strict JSON schemas accordingly.
 
 ### Sending as an arbitrary name
 
@@ -266,30 +335,74 @@ received author as identity.
 
 ## Development
 
-This repo bundles Node 22 under `node-v22.22.3-linux-x64/`. Put it on your `PATH`:
+Use the Node.js version pinned in `.nvmrc` with its bundled npm. The package builds
+against `n8n-workflow` 2.50.15 and uses the host's copy at runtime. Node.js 26 is
+the development baseline. n8n 2.50.20 requires Node.js 24 or later, and n8n 3.7.6
+requires Node.js 26 or later. The Docker images include their own runtime.
 
 ```bash
-export PATH="$PWD/../node-v22.22.3-linux-x64/bin:$PATH"
-npm install          # eslint is pinned to 9.29.0 to match @n8n/node-cli's peer
-npm run build        # tsc (via n8n-node) + esbuild bundles meshcore.js into dist
+nvm install && nvm use   # or put Node.js 26.15.1 on PATH
+npm ci
 npm run lint
-npm test             # node:test; pretest builds, tests run against dist/
+npm test                 # builds the nodes and bundles meshcore.js before testing
 ```
 
-The quickest way to try it in a local n8n with a ready-to-use account is
-`scripts/dev-n8n.sh`: it builds the plugin, launches n8n with the node loaded
-(`N8N_CUSTOM_EXTENSIONS`), and provisions a known owner via env so there's no setup
-screen — login `test@meshcore.local` / `Meshcore123` at <http://localhost:5678> (Ctrl+C
-to stop). `N8N_USER_MANAGEMENT_DISABLED` was removed from n8n, so a pre-provisioned owner
-(`N8N_INSTANCE_OWNER_MANAGED_BY_ENV` + a bcrypt password hash) is the supported way to get
-a fixed dev login.
+The npm `allowScripts` setting skips only the pnpm-only preinstall guard in
+`eslint-plugin-n8n-nodes-base`. Native dependency install scripts still run.
 
-n8n 2.37+ refuses to start on Node < 24, so the script runs on the bundled
-`node-v26.2.0-linux-x64/` by default (override with `NODE_BIN=/path/to/node/bin`). That
-only affects the local build and the test n8n; the plugin's output targets es2020/node18.
-If n8n fails with "IsolatePool failed to create any bridges", its `isolated-vm` was built
-under a different Node: run `npm rebuild isolated-vm` in its `~/.npm/_npx/<hash>` folder
-with the same Node on `PATH`.
+### Code layout
+
+Each folder under `nodes/MeshCore/resources/` owns the editor parameters in
+`properties.ts` and the handlers in `operations.ts` for one resource. The parent
+`properties.ts` preserves the editor field order, including the fields used by
+several resources in `sharedFields.ts`. The parent `operations.ts` registers device
+handlers. Utilities have a separate offline dispatch table so they never connect.
+Direct and channel delivery live in `resources/message/`. Both the Message and
+Repeater resources use the reply watcher.
+
+Keep the existing resource and operation IDs when editing labels. The unit tests
+in `test/unit/` compare the editor choices with the registered handlers. Docker
+workflows live in `test/integration/`. Real-device probes in `test/hardware/` are
+manual only. Old script paths are symlinks for compatibility.
+
+### Local n8n and integration tests
+
+Install Docker, curl and either Python 3 with bcrypt or htpasswd. Run one command
+per terminal. The launcher builds and packs the plugin, installs the tarball offline
+and mounts the resulting nodes directory read-only. Restart after code changes.
+
+```bash
+npm run dev
+N8N_VERSION=3.7.6 npm run dev -- 5679
+```
+
+Open the printed loopback URL and sign in with `test@meshcore.local` / `Meshcore123`.
+Use these credentials only for local testing. Ctrl+C stops the container. Each version
+uses its own Docker volume (`meshcore-dev-<version>`). The previous local `.n8n-dev`
+database is left untouched. Use different browser profiles for simultaneous logins
+because cookies on the same hostname are shared across ports.
+
+Run CI's disposable workflow check without radio hardware:
+
+```bash
+npm run test:integration                         # both versions, sequentially
+N8N_VERSION=3.7.6 npm run test:integration       # one version
+N8N_TEST_PORT=5679 npm run test:integration      # choose a free host port
+```
+
+Each run checks both node registrations and tests credentials against a TCP mock in
+the container. It activates a managed telemetry subscription, injects unrelated and
+matching binary frames and an advert, checks the device time and local CLI reply,
+and removes the container. It never connects to a physical device. For manual
+hardware testing, use an address reachable from Docker.
+
+In a full n8n-mesh workspace, `MESHCORE_TEST_MUX=1 npm run test:integration`
+runs the local `../bridges/muxproxy/meshcore_muxproxy.py` in a Python container
+sharing n8n's loopback. A second client stays connected during the workflow, receives
+the same simulated advert, and reads the clock before and after the event. This
+optional mode requires the sibling bridge source. The standalone package and CI
+use the simulator directly. The original n8n CLI dev command is available as
+`npm run dev:cli`.
 
 Manual alternative: `npm run build && npm link`, then in `~/.n8n/custom` run
 `npm link n8n-nodes-meshcore`, and restart n8n.
@@ -309,15 +422,19 @@ and approve the `npm` deployment in the Actions tab. The workflow refuses a tag 
 not match `package.json`. Its header lists the one-time npm and GitHub settings it relies
 on and what each of them protects against.
 
+See the [acceptance scenarios](ACCEPTANCE.ru.md) and [feature map](FEATURES.ru.md) for the isolated firmware tests.
+
 ## Manual device test checklist
 
-Run once against real hardware to validate the device-dependent paths:
+Only use these checks on a dedicated test setup with permission for the specific
+writes or transmissions. Connecting to a shared WiFi device directly can displace
+another client. Use its multiplexer when available. See [hardware checks](test/hardware/README.md).
 
 1. **Connectivity** — add credentials, click **Test** (should report connected).
 2. **Round-trip** — Device → *Get Self Info* (exercises the AppStart handshake).
 3. **Send** — Message → *Send Direct Message* to a known contact (expects a SENT reply).
 4. **Receive** — MeshCore Trigger → *New Message*; send the device a message and confirm
-   the workflow fires. For channel messages, `scripts/device-listen-channel.mjs <host>
+   the workflow fires. For channel messages, `test/hardware/device-listen-channel.mjs <host>
    <port>` prints the parsed `author` / `text` / `rawText` fields.
 5. **Lists** — Contact → *Get Contacts*; Channel → *Get Many*.
 6. **Diagnostics** — Diagnostics → *Get Status* / *Trace Path* (binary-request path).

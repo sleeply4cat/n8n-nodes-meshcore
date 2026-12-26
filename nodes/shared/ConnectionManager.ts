@@ -107,6 +107,7 @@ export class SharedConnection {
 	private readonly messageConsumers = new Set<(message: unknown) => void>();
 	private messageHubUnsub: (() => void) | null = null;
 	private draining = false;
+	private drainAgain = false;
 
 	private _connected = false;
 	private closing = false;
@@ -207,7 +208,9 @@ export class SharedConnection {
 	 * BEFORE sending the triggering command, then call `match()` once the correlation id
 	 * (e.g. an ack CRC from the SENT response) is known — this avoids losing a fast push.
 	 */
-	expectPush<T = unknown>(code: number): {
+	expectPush<T = unknown>(
+		code: number,
+	): {
 		match: (predicate: (payload: T) => boolean, timeoutMs: number) => Promise<T | null>;
 		cancel: () => void;
 	} {
@@ -256,12 +259,12 @@ export class SharedConnection {
 	 * (so multiple triggers / await-reply waiters never race over the drain). Returns an
 	 * unsubscribe function.
 	 */
-	subscribeMessages(handler: (message: unknown) => void): () => void {
+	subscribeMessages(handler: (message: unknown) => void, includeQueued = true): () => void {
 		this.messageConsumers.add(handler);
 		if (!this.messageHubUnsub) {
 			// 0x83 = PushCodes.MsgWaiting
 			this.messageHubUnsub = this.subscribe(0x83, () => void this.drainAndDispatch());
-			void this.drainAndDispatch(); // drain anything already queued
+			if (includeQueued) void this.drainAndDispatch();
 		}
 		return () => {
 			this.messageConsumers.delete(handler);
@@ -272,26 +275,33 @@ export class SharedConnection {
 		};
 	}
 
+	/** Deliver queued messages to existing triggers before arming a new reply waiter. */
+	async flushMessages(): Promise<void> {
+		const messages = await this.run((c) => (c.getWaitingMessages as () => Promise<unknown[]>)());
+		for (const message of messages) {
+			for (const consumer of [...this.messageConsumers]) {
+				try {
+					consumer(message);
+				} catch {
+					// A failed consumer must not interrupt fan-out.
+				}
+			}
+		}
+	}
+
 	private async drainAndDispatch(): Promise<void> {
 		if (this.draining) {
+			this.drainAgain = true;
 			return;
 		}
 		this.draining = true;
 		try {
-			const messages = await this.run((c) =>
-				(c.getWaitingMessages as () => Promise<unknown[]>)(),
-			);
-			for (const message of messages) {
-				for (const consumer of [...this.messageConsumers]) {
-					try {
-						consumer(message);
-					} catch {
-						// a misbehaving consumer must not break fan-out for the others
-					}
-				}
-			}
+			do {
+				this.drainAgain = false;
+				await this.flushMessages();
+			} while (this.drainAgain && this.messageConsumers.size);
 		} catch {
-			// transient drain failure — the next MSG_WAITING retries
+			// Transient drain failure — the next MSG_WAITING retries.
 		} finally {
 			this.draining = false;
 		}

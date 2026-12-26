@@ -52,11 +52,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Node 22: the toolchain the project is built and tested with (isolated-vm@6, a dev
-      # dependency, does not compile on Node 26).
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           # never restore a cache into a release build: a poisoned cache entry would
           # flow straight into the published tarball
           package-manager-cache: false

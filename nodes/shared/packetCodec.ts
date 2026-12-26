@@ -312,8 +312,21 @@ async function decryptDirect(
 			if (!isText) {
 				return { ...base, data: hex(plaintext) };
 			}
-			const parsedText = parseTextPlaintext(plaintext);
-			return parsedText ? { ...base, ...parsedText } : { ...base, data: hex(plaintext) };
+			// Keep the legacy packed txtType field. Direct frames put retry bits below the type.
+			if (plaintext.length < 5) return { ...base, data: hex(plaintext) };
+			const textType = plaintext[4] >> 2;
+			const signed = textType === TXT_TYPE_SIGNED_PLAIN;
+			if (signed && plaintext.length < 9) return { ...base, data: hex(plaintext) };
+			const parsedText = parseTextPlaintext(
+				signed ? Buffer.concat([plaintext.subarray(0, 5), plaintext.subarray(9)]) : plaintext,
+			);
+			return {
+				...base,
+				...parsedText,
+				textType,
+				attempt: plaintext[4] & 3,
+				...(signed ? { senderPrefix: hex(plaintext.subarray(5, 9)) } : {}),
+			};
 		}
 	}
 	return null;
@@ -479,6 +492,7 @@ export function buildFrame(parts: FrameParts): Buffer {
 			`Path hash size must be 1, 2 or 3 (got ${pathHashSize}); the packed byte holds size - 1 in two bits and the firmware treats 4 as reserved`,
 		);
 	}
+	if (path.length > 64) throw new Error('Route exceeds the 64-byte path buffer');
 	if (path.length % pathHashSize !== 0) {
 		throw new Error(
 			`Path is ${path.length} bytes, which is not a whole number of ${pathHashSize}-byte hops`,
@@ -495,7 +509,8 @@ export function buildFrame(parts: FrameParts): Buffer {
 		throw new Error('The transport route types require two transport codes');
 	}
 
-	const header = ((payloadVersion & 0x03) << 6) | ((payloadType & 0x0f) << PH_TYPE_SHIFT) | routeType;
+	const header =
+		((payloadVersion & 0x03) << 6) | ((payloadType & 0x0f) << PH_TYPE_SHIFT) | routeType;
 	const chunks: Buffer[] = [Buffer.from([header])];
 	if (needsTransportCodes && transportCodes) {
 		const codes = Buffer.alloc(4);
@@ -646,7 +661,15 @@ export async function buildAdvertPacket(options: {
 	timestamp: number;
 	routeType?: number;
 	pathHashSize?: number;
-}): Promise<{ frame: Buffer; publicKey: Buffer; appData: Buffer; signature: Buffer }> {
+	path?: Buffer;
+	transportCodes?: [number, number];
+}): Promise<{
+	frame: Buffer;
+	payload: Buffer;
+	publicKey: Buffer;
+	appData: Buffer;
+	signature: Buffer;
+}> {
 	const { privateKey, fields, timestamp, routeType = ROUTE_TYPE_FLOOD, pathHashSize = 1 } = options;
 	const publicKey = await publicKeyFromPrivate(privateKey);
 	const appData = encodeAdvertAppData(fields);
@@ -660,10 +683,12 @@ export async function buildAdvertPacket(options: {
 	const frame = buildFrame({
 		routeType,
 		payloadType: PAYLOAD_TYPE_ADVERT,
+		path: options.path,
+		transportCodes: options.transportCodes,
 		pathHashSize,
 		payload,
 	});
-	return { frame, publicKey, appData, signature };
+	return { frame, payload, publicKey, appData, signature };
 }
 
 // --- the rest of the packet types --------------------------------------------
@@ -714,8 +739,14 @@ export function composeDirectTextPlaintext(
 	timestamp: number,
 	txtType = TXT_TYPE_PLAIN,
 	attempt = 0,
+	senderPrefix?: Buffer,
 ): Buffer {
-	const body = Buffer.from(text, 'utf8');
+	if (txtType === TXT_TYPE_SIGNED_PLAIN && senderPrefix?.length !== 4)
+		throw new Error('Room Author Prefix must be 4 bytes');
+	const body = Buffer.concat([
+		...(txtType === TXT_TYPE_SIGNED_PLAIN ? [senderPrefix!] : []),
+		Buffer.from(text, 'utf8'),
+	]);
 	if (body.length > MAX_DIRECT_TEXT_LEN) {
 		throw new Error(
 			`Message is ${body.length} bytes; the firmware caps direct text at ${MAX_DIRECT_TEXT_LEN}`,
@@ -822,13 +853,18 @@ export function composeMultipartPayload(
 	if (remaining < 0 || remaining > 15) {
 		throw new Error(`Remaining must be 0-15 (got ${remaining}); it is packed into a nibble`);
 	}
-	return Buffer.concat([Buffer.from([((remaining & 0x0f) << 4) | (innerType & 0x0f)]), innerPayload]);
+	return Buffer.concat([
+		Buffer.from([((remaining & 0x0f) << 4) | (innerType & 0x0f)]),
+		innerPayload,
+	]);
 }
 
 /** The plaintext of a group datagram: data_type (LE16), length, then the bytes. */
 export function composeGroupDataPlaintext(dataType: number, data: Buffer): Buffer {
 	if (data.length > MAX_GROUP_DATA_LENGTH) {
-		throw new Error(`Group data is ${data.length} bytes; the firmware caps it at ${MAX_GROUP_DATA_LENGTH}`);
+		throw new Error(
+			`Group data is ${data.length} bytes; the firmware caps it at ${MAX_GROUP_DATA_LENGTH}`,
+		);
 	}
 	const head = Buffer.alloc(3);
 	head.writeUInt16LE(dataType & 0xffff, 0);

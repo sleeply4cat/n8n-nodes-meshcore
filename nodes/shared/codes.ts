@@ -47,4 +47,5 @@ export const TxtTypes = {
 	Plain: 0,
 	CliData: 1,
 	SignedPlain: 2,
+	CliCommand: 3,
 } as const;
