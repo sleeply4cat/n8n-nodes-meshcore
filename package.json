@@ -54,7 +54,7 @@
 		"eslint": "9.29.0",
 		"n8n-workflow": "2.50.15",
 		"prettier": "3.8.3",
-		"release-it": "20.0.1",
+		"release-it": "21.3.0",
 		"typescript": "5.9.3"
 	},
 	"peerDependencies": {
