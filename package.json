@@ -49,11 +49,11 @@
 	},
 	"devDependencies": {
 		"@liamcottle/meshcore.js": "1.15.1",
-		"@n8n/node-cli": "1.7.4",
+		"@n8n/node-cli": "1.8.1",
 		"esbuild": "^0.28.0",
 		"eslint": "9.29.0",
 		"n8n-workflow": "2.50.15",
-		"prettier": "3.8.3",
+		"prettier": "3.10.3",
 		"release-it": "20.0.1",
 		"typescript": "5.9.3"
 	},
